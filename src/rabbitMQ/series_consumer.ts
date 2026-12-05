@@ -1,41 +1,16 @@
-import { RabbitClient } from "./connection.js";
+import { QueueConsumer } from "./queue_consumer.js";
 import { SeriesService } from "../services/series_service.js";
 import { config } from "../config/config.js";
+import { SeriesMessage, seriesMessageSchema } from "../worker/schemas.js";
 
-export class SeriesConsumer {
-    static async consume(){
-        const queue_name = String(config.series_queue)
-
-        try {
-            const connection = await RabbitClient.createConnection()
-
-            const channel = await RabbitClient.createChannel(connection)
-
-            RabbitClient.setPrefetch(channel, 1)
-
-            if(!queue_name) throw new Error("No channel defined")
-
-            await RabbitClient.declareQueue(channel, queue_name)
-            
-            channel.consume(queue_name, async (message) => {
-                
-                if(!message) throw new Error("Empty message")
-
-                try {
-                    const data = JSON.parse(message.content.toString())
-
-                    await SeriesService.main(data)
-
-                    channel.ack(message)              
-                    
-                } catch (error) {
-                    console.log(error)
-
-                    channel.nack(message, false, false)
-                }
-            })
-        } catch (error) {
-            console.log("Error")
-        }
-    }
+export function createSeriesConsumer(): QueueConsumer<SeriesMessage> {
+    return new QueueConsumer<SeriesMessage>(
+        {
+            name: 'series',
+            queue: config.series_queue,
+            schema: seriesMessageSchema,
+            handler: (payload, { log }) => SeriesService.process(payload, log),
+        },
+        { maxRetries: config.worker.maxRetries, delayMs: config.worker.retryDelayMs },
+    );
 }

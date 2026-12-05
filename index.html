@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Manga API Test</title>
+</head>
+
+<body>
+
+    <h1>Manga API Test</h1>
+
+    <!-- ===================================================== -->
+    <!-- LISTA DE MANGAS                                       -->
+    <!-- ===================================================== -->
+
+    <section>
+
+        <h2>Lista de mangas</h2>
+
+        <div id="manga-list">
+            Cargando mangas...
+        </div>
+
+    </section>
+
+
+    <hr>
+
+
+    <!-- ===================================================== -->
+    <!-- INFORMACIÓN DEL MANGA                                 -->
+    <!-- ===================================================== -->
+
+    <section id="manga-section" hidden>
+
+        <h2>Información del manga</h2>
+
+        <div id="manga-detail"></div>
+
+
+        <h3>Capítulos</h3>
+
+        <div id="chapter-list">
+            Cargando capítulos...
+        </div>
+
+    </section>
+
+
+    <hr>
+
+
+    <!-- ===================================================== -->
+    <!-- INFORMACIÓN DEL CAPÍTULO                               -->
+    <!-- ===================================================== -->
+
+    <section id="chapter-section" hidden>
+
+        <h2>Capítulo</h2>
+
+        <div id="chapter-detail"></div>
+
+
+        <h3>Imágenes</h3>
+
+        <div id="image-list"></div>
+
+    </section>
+
+
+    <script>
+
+        // =====================================================
+        // CONFIGURACIÓN
+        // =====================================================
+
+        const API_URL = "http://localhost:8001";
+
+
+        // =====================================================
+        // ELEMENTOS DEL DOM
+        // =====================================================
+
+        const mangaList =
+            document.getElementById("manga-list");
+
+        const mangaSection =
+            document.getElementById("manga-section");
+
+        const mangaDetail =
+            document.getElementById("manga-detail");
+
+        const chapterList =
+            document.getElementById("chapter-list");
+
+        const chapterSection =
+            document.getElementById("chapter-section");
+
+        const chapterDetail =
+            document.getElementById("chapter-detail");
+
+        const imageList =
+            document.getElementById("image-list");
+
+
+        // =====================================================
+        // GET /manga/
+        // =====================================================
+
+        async function getMangas() {
+
+            try {
+
+                console.log(
+                    "GET:",
+                    `${API_URL}/manga/`
+                );
+
+
+                const response = await fetch(
+                    `${API_URL}/manga/`
+                );
+
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        `HTTP ${response.status}`
+                    );
+
+                }
+
+
+                const mangas =
+                    await response.json();
+
+
+                console.log(
+                    "Mangas:",
+                    mangas
+                );
+
+
+                mangaList.innerHTML = "";
+
+
+                if (!Array.isArray(mangas)) {
+
+                    throw new Error(
+                        "La respuesta no es un array"
+                    );
+
+                }
+
+
+                if (mangas.length === 0) {
+
+                    mangaList.textContent =
+                        "No existen mangas.";
+
+                    return;
+
+                }
+
+
+                // =============================================
+                // CREAR LISTA
+                // =============================================
+
+                for (const manga of mangas) {
+
+                    const container =
+                        document.createElement("div");
+
+
+                    const title =
+                        document.createElement("h3");
+
+
+                    title.textContent =
+                        manga.title;
+
+
+                    const id =
+                        document.createElement("p");
+
+
+                    id.textContent =
+                        `ID: ${manga.id}`;
+
+
+                    const source =
+                        document.createElement("p");
+
+
+                    source.textContent =
+                        `Source: ${manga.source}`;
+
+
+                    const status =
+                        document.createElement("p");
+
+
+                    status.textContent =
+                        `Status: ${manga.status ?? "null"}`;
+
+
+                    const button =
+                        document.createElement("button");
+
+
+                    button.textContent =
+                        "Ver manga";
+
+
+                    button.addEventListener(
+                        "click",
+                        () => {
+
+                            getManga(manga.id);
+
+                        }
+                    );
+
+
+                    container.appendChild(title);
+
+                    container.appendChild(id);
+
+                    container.appendChild(source);
+
+                    container.appendChild(status);
+
+                    container.appendChild(button);
+
+
+                    mangaList.appendChild(container);
+
+                }
+
+            }
+            catch (error) {
+
+                console.error(
+                    "Error obteniendo mangas:",
+                    error
+                );
+
+
+                mangaList.innerHTML = `
+                    <p>
+                        Error obteniendo mangas:
+                        ${error.message}
+                    </p>
+                `;
+
+            }
+
+        }
+
+
+        // =====================================================
+        // GET /manga/:id
+        // =====================================================
+
+        async function getManga(id) {
+
+            try {
+
+                console.log(
+                    "GET:",
+                    `${API_URL}/manga/${id}`
+                );
+
+
+                const response = await fetch(
+                    `${API_URL}/manga/${id}`
+                );
+
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        `HTTP ${response.status}`
+                    );
+
+                }
+
+
+                const manga =
+                    await response.json();
+
+
+                console.log(
+                    "Manga:",
+                    manga
+                );
+
+
+                // =============================================
+                // MOSTRAR SECCIÓN
+                // =============================================
+
+                mangaSection.hidden = false;
+
+
+                // =============================================
+                // LIMPIAR INFORMACIÓN ANTERIOR
+                // =============================================
+
+                mangaDetail.innerHTML = "";
+
+                chapterList.innerHTML =
+                    "Cargando capítulos...";
+
+
+                chapterSection.hidden = true;
+
+                imageList.innerHTML = "";
+
+
+                // =============================================
+                // TÍTULO
+                // =============================================
+
+                const title =
+                    document.createElement("h2");
+
+
+                title.textContent =
+                    manga.title;
+
+
+                // =============================================
+                // ID
+                // =============================================
+
+                const idElement =
+                    document.createElement("p");
+
+
+                idElement.textContent =
+                    `ID: ${manga.id}`;
+
+
+                // =============================================
+                // SOURCE
+                // =============================================
+
+                const source =
+                    document.createElement("p");
+
+
+                source.textContent =
+                    `Source: ${manga.source}`;
+
+
+                // =============================================
+                // SYSTEM PATH
+                // =============================================
+
+                const systemPath =
+                    document.createElement("p");
+
+
+                systemPath.textContent =
+                    `System path: ${manga.system_path}`;
+
+
+                // =============================================
+                // CREATED
+                // =============================================
+
+                const created =
+                    document.createElement("p");
+
+
+                created.textContent =
+                    `Created: ${manga.created}`;
+
+
+                // =============================================
+                // UPDATED
+                // =============================================
+
+                const updated =
+                    document.createElement("p");
+
+
+                updated.textContent =
+                    `Updated: ${manga.update_at}`;
+
+
+                // =============================================
+                // COVER
+                // =============================================
+
+                const cover =
+                    document.createElement("img");
+
+
+                cover.src =
+                    manga.cover;
+
+
+                cover.alt =
+                    manga.title;
+
+
+                cover.width =
+                    200;
+
+
+                cover.onerror = () => {
+
+                    console.error(
+                        "No se pudo cargar cover:",
+                        manga.cover
+                    );
+
+
+                    cover.replaceWith(
+                        document.createTextNode(
+                            "No se pudo cargar el cover"
+                        )
+                    );
+
+                };
+
+
+                // =============================================
+                // URL ORIGINAL
+                // =============================================
+
+                const serieUrl =
+                    document.createElement("p");
+
+
+                serieUrl.textContent =
+                    `URL original: ${manga.serie_url}`;
+
+
+                // =============================================
+                // AGREGAR AL DOM
+                // =============================================
+
+                mangaDetail.appendChild(title);
+
+                mangaDetail.appendChild(idElement);
+
+                mangaDetail.appendChild(source);
+
+                mangaDetail.appendChild(systemPath);
+
+                mangaDetail.appendChild(created);
+
+                mangaDetail.appendChild(updated);
+
+                mangaDetail.appendChild(serieUrl);
+
+                mangaDetail.appendChild(cover);
+
+
+                // =============================================
+                // OBTENER CAPÍTULOS
+                // =============================================
+
+                await getChapters(manga.id);
+
+            }
+            catch (error) {
+
+                console.error(
+                    "Error obteniendo manga:",
+                    error
+                );
+
+
+                mangaDetail.innerHTML = `
+                    <p>
+                        Error obteniendo manga:
+                        ${error.message}
+                    </p>
+                `;
+
+            }
+
+        }
+
+
+        // =====================================================
+        // GET /chapter/:mangaId
+        // =====================================================
+
+        async function getChapters(mangaId) {
+
+            try {
+
+                console.log(
+                    "GET:",
+                    `${API_URL}/chapter/${mangaId}`
+                );
+
+
+                const response = await fetch(
+                    `${API_URL}/chapter/${mangaId}`
+                );
+
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        `HTTP ${response.status}`
+                    );
+
+                }
+
+
+                const chapters =
+                    await response.json();
+
+
+                console.log(
+                    "Chapters:",
+                    chapters
+                );
+
+
+                chapterList.innerHTML = "";
+
+
+                if (!Array.isArray(chapters)) {
+
+                    throw new Error(
+                        "La respuesta de capítulos no es un array"
+                    );
+
+                }
+
+
+                if (chapters.length === 0) {
+
+                    chapterList.textContent =
+                        "No existen capítulos.";
+
+                    return;
+
+                }
+
+
+                // =============================================
+                // CREAR LISTA DE CAPÍTULOS
+                // =============================================
+
+                for (const chapter of chapters) {
+
+                    const container =
+                        document.createElement("div");
+
+
+                    const number =
+                        document.createElement("span");
+
+
+                    number.textContent =
+                        `Capítulo ${chapter.chapter_number} `;
+
+
+                    const id =
+                        document.createElement("span");
+
+
+                    id.textContent =
+                        `(${chapter.id}) `;
+
+
+                    const button =
+                        document.createElement("button");
+
+
+                    button.textContent =
+                        "Leer capítulo";
+
+
+                    button.addEventListener(
+                        "click",
+                        () => {
+
+                            getChapterImages(
+                                chapter.id,
+                                chapter.chapter_number
+                            );
+
+                        }
+                    );
+
+
+                    container.appendChild(number);
+
+                    container.appendChild(id);
+
+                    container.appendChild(button);
+
+
+                    chapterList.appendChild(container);
+
+                }
+
+            }
+            catch (error) {
+
+                console.error(
+                    "Error obteniendo capítulos:",
+                    error
+                );
+
+
+                chapterList.innerHTML = `
+                    <p>
+                        Error obteniendo capítulos:
+                        ${error.message}
+                    </p>
+                `;
+
+            }
+
+        }
+
+
+        // =====================================================
+        // GET /chapter/:chapterId/images
+        // =====================================================
+
+        async function getChapterImages(
+            chapterId,
+            chapterNumber
+        ) {
+
+            try {
+
+                console.log(
+                    "GET:",
+                    `${API_URL}/chapter/${chapterId}/images`
+                );
+
+
+                const response = await fetch(
+                    `${API_URL}/chapter/${chapterId}/images`
+                );
+
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        `HTTP ${response.status}`
+                    );
+
+                }
+
+
+                const images =
+                    await response.json();
+
+
+                console.log(
+                    "Images:",
+                    images
+                );
+
+
+                if (!Array.isArray(images)) {
+
+                    throw new Error(
+                        "La respuesta de imágenes no es un array"
+                    );
+
+                }
+
+
+                // =============================================
+                // MOSTRAR SECCIÓN DEL CAPÍTULO
+                // =============================================
+
+                chapterSection.hidden = false;
+
+
+                chapterDetail.innerHTML = `
+                    <p>
+                        Capítulo: ${chapterNumber}
+                    </p>
+
+                    <p>
+                        ID:
+                        ${chapterId}
+                    </p>
+
+                    <p>
+                        Imágenes:
+                        ${images.length}
+                    </p>
+                `;
+
+
+                imageList.innerHTML = "";
+
+
+                // =============================================
+                // RENDERIZAR IMÁGENES
+                // =============================================
+
+                for (const image of images) {
+
+                    const container =
+                        document.createElement("div");
+
+
+                    // =========================================
+                    // INFORMACIÓN
+                    // =========================================
+
+                    const number =
+                        document.createElement("p");
+
+
+                    number.textContent =
+                        `Imagen #${image.img_number}`;
+
+
+                    const originalUrl =
+                        document.createElement("p");
+
+
+                    originalUrl.textContent =
+                        `URL original: ${image.img_url}`;
+
+
+                    const systemPath =
+                        document.createElement("p");
+
+
+                    systemPath.textContent =
+                        `System path: ${image.system_path}`;
+
+
+                    // =========================================
+                    // CONSTRUIR URL DE LA IMAGEN
+                    // =========================================
+
+                    /*
+                     *
+                     * Backend:
+                     *
+                     * system_path:
+                     * "Lewd Theater/chapter-1"
+                     *
+                     * img_number:
+                     * 1
+                     *
+                     *
+                     * Se transforma en:
+                     *
+                     * /images/
+                     * Lewd%20Theater/
+                     * chapter-1/
+                     * 1.jpg
+                     *
+                     */
+
+
+                    const imagePath =
+                        image.system_path
+                            .split("/")
+                            .map(
+                                segment =>
+                                    encodeURIComponent(segment)
+                            )
+                            .join("/");
+
+
+                    const imageUrl =
+                        `${API_URL}/images/` +
+                        `${imagePath}/` +
+                        `${image.img_number}.jpg`;
+
+
+                    console.log(
+                        `Imagen ${image.img_number}:`,
+                        imageUrl
+                    );
+
+
+                    // =========================================
+                    // MOSTRAR URL GENERADA
+                    // =========================================
+
+                    const generatedUrl =
+                        document.createElement("p");
+
+
+                    generatedUrl.textContent =
+                        `URL generada: ${imageUrl}`;
+
+
+                    // =========================================
+                    // CREAR IMG
+                    // =========================================
+
+                    const img =
+                        document.createElement("img");
+
+
+                    img.src =
+                        imageUrl;
+
+
+                    img.alt =
+                        `Imagen ${image.img_number}`;
+
+
+                    /*
+                     * Lazy loading para no solicitar
+                     * todas las imágenes inmediatamente.
+                     */
+
+                    img.loading =
+                        "lazy";
+
+
+                    /*
+                     * Solamente para pruebas.
+                     *
+                     * Si quieres ver la imagen completa,
+                     * puedes eliminar este width.
+                     */
+
+                    img.width =
+                        500;
+
+
+                    // =========================================
+                    // IMAGEN CARGADA
+                    // =========================================
+
+                    img.onload = () => {
+
+                        console.log(
+                            `OK - Imagen ${image.img_number} cargada`
+                        );
+
+                    };
+
+
+                    // =========================================
+                    // ERROR DE IMAGEN
+                    // =========================================
+
+                    img.onerror = () => {
+
+                        console.error(
+                            `ERROR - Imagen ${image.img_number}`,
+                            imageUrl
+                        );
+
+
+                        const error =
+                            document.createElement("p");
+
+
+                        error.textContent =
+                            `ERROR cargando imagen: ${imageUrl}`;
+
+
+                        container.appendChild(error);
+
+                    };
+
+
+                    // =========================================
+                    // AGREGAR ELEMENTOS
+                    // =========================================
+
+                    container.appendChild(number);
+
+                    container.appendChild(originalUrl);
+
+                    container.appendChild(systemPath);
+
+                    container.appendChild(generatedUrl);
+
+                    container.appendChild(img);
+
+
+                    imageList.appendChild(container);
+
+                }
+
+            }
+            catch (error) {
+
+                console.error(
+                    "Error obteniendo imágenes:",
+                    error
+                );
+
+
+                chapterDetail.innerHTML = `
+                    <p>
+                        Error obteniendo imágenes:
+                        ${error.message}
+                    </p>
+                `;
+
+            }
+
+        }
+
+
+        // =====================================================
+        // INICIAR APLICACIÓN
+        // =====================================================
+
+        getMangas();
+
+    </script>
+
+</body>
+
+</html>

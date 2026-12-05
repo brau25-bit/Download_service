@@ -15,6 +15,17 @@ Variables de entorno necesaria para la ejecucion del sistema (se muestran ejempl
 - POSTGRES_DB=manga
 - SERIES_PATH=/home/brau25/Documents/rabbitMQ/manga/
 
+Variables opcionales del worker (se muestran los valores por defecto):
+
+- DOWNLOAD_CONCURRENCY=4 — imagenes de un capitulo descargadas en paralelo.
+- DOWNLOAD_TIMEOUT_MS=30000 — tiempo maximo por imagen.
+- DOWNLOAD_ATTEMPTS=3 — intentos por imagen antes de dar el capitulo por fallido.
+- MAX_RETRIES=5 — reintentos del mensaje (via cola `.retry`) antes de ir a la DLQ.
+- RETRY_DELAY_MS=30000 — espera entre reintentos del mensaje.
+- SHUTDOWN_TIMEOUT_MS=30000 — tiempo para terminar los mensajes en curso al apagar.
+- LOG_LEVEL=info — `debug` | `info` | `warn` | `error`.
+- LOG_FORMAT=json — `json` (una linea JSON por evento) o `pretty` (legible, para desarrollo).
+
 ## Instalacion.
 Asegurate de clonar el repositorio. Colocate dentro del directorio donde clonaste la carpeta y ejecuta el script para la instalacion de los paquetes (El administrador de paquetes usado es PNPM).
 
@@ -230,7 +241,7 @@ Mensaje esperado:
 Este worker para el consumo de mensajes, se encarga de la creacion de directorios para las series, ademas, almacena los datos en la base de datos, lo cual permite verificar la creacion correcta de los directorios.
 <br>
 
-El mensaje se considera ACK cuando los directorios son creados correctamente, y los datos son almacenados. En cualquier otro caso se considera NACK y es enviado a la DLQ.
+El mensaje se considera ACK cuando los directorios son creados correctamente y los datos son almacenados. Si la serie ya existe (por `id` o `title`) el mensaje tambien se confirma (ACK) sin duplicarla. Los errores se tratan segun la seccion [Reintentos y DLQ](#reintentos-y-dlq).
 
 ### Queue chapter.download.queue
 Mensaje esperado:
@@ -252,4 +263,34 @@ Mensaje esperado:
 Este worker para el consumo de mensajes, se encarga de la creacion de directorios para los capitulos, ademas, procesa la descarga de imagenes por medio de streams de node y almacena los datos en la base de datos.
 <br>
 
-El mensaje se considera ACK cuando los directorios son creados correctamente, las imagenes descargadas y los datos son almacenados. En cualquier otro caso se considera NACK y es enviado a la DLQ respectiva.
+El mensaje se considera ACK cuando los directorios son creados correctamente, las imagenes descargadas y los datos son almacenados.
+
+- Las imagenes se descargan en paralelo (`DOWNLOAD_CONCURRENCY`) a un archivo temporal que se renombra al terminar: un archivo `<pagina>.jpg` en disco siempre esta completo.
+- En un reintento se omiten las paginas que ya estan en disco.
+- El capitulo y sus imagenes se guardan en una sola transaccion y solo cuando todas las paginas se descargaron. Si el capitulo ya existe no se duplica; solo se agregan las imagenes que falten.
+- `img_url` guarda la URL de cada imagen.
+
+### Reintentos y DLQ
+Por cada cola el worker declara `<cola>.dlq` y `<cola>.retry`.
+
+| Resultado | Destino |
+|---|---|
+| Exito | ACK |
+| Error reintentable (red, timeout, HTTP 5xx/429, BD caida, serie aun no registrada) | `<cola>.retry` → tras `RETRY_DELAY_MS` vuelve a `<cola>`, hasta `MAX_RETRIES` veces |
+| Error definitivo (JSON/esquema invalido, HTTP 4xx, ruta invalida) o reintentos agotados | NACK → `<cola>.dlq` |
+
+El numero de intento viaja en el header `x-retry-count` y el codigo del ultimo error en `x-last-error`.
+
+### Logging
+Modulo en `src/logger/`. Cada linea es un JSON con `time`, `level`, `msg`, `component` y el contexto del dominio (`queue`, `message_id`, `attempt`, `series_id`, `chapter_number`, `page_number`...).
+
+- `op`: operacion del dominio (`message.received`, `message.retry`, `message.dead_letter`, `series.register`, `series.duplicate`, `chapter.process`, `chapter.persist`, `image.download`, `broker.connect`...). El catalogo completo esta en `src/logger/operations.ts`.
+- `outcome` y `duration_ms` en las operaciones medidas (`started` / `succeeded` / `failed`).
+- `err`: error serializado con `code`, `retryable`, `context` y la cadena de `cause`. Los errores del dominio estan en `src/worker/errors.ts` (`INVALID_MESSAGE`, `SERIES_NOT_FOUND`, `IMAGE_DOWNLOAD_FAILED`, `CHAPTER_INCOMPLETE`, `STORAGE_FAILED`, `PERSISTENCE_FAILED`, `DATA_INTEGRITY`, `UNEXPECTED`).
+
+`info` y `debug` van a stdout; `warn` y `error` van a stderr.
+
+Ejemplo, para ver solo los mensajes enviados a la DLQ:
+```bash
+pnpm run worker 2>&1 | grep '"op":"message.dead_letter"'
+```
