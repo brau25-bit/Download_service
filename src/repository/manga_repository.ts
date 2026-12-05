@@ -24,6 +24,7 @@ export class MangaRepository {
     static async getSeries(): Promise<SeriesResponse[]>{
         const query: string = `
             SELECT * FROM series
+            ORDER BY title
         `;
 
         const result = await ConnectionPg.query<SeriesResponse>(query);
@@ -63,6 +64,7 @@ export class MangaRepository {
         const query: string = `
             SELECT * FROM chapters
             WHERE(serie_id) = $1
+            ORDER BY chapter_number
         `;
 
        const result = await ConnectionPg.query<ChapterDTO>(query, [id]);
@@ -70,10 +72,22 @@ export class MangaRepository {
        return result.rows;
     }
 
-    static async getChapterById(id: string): Promise<ImagesDTO[]>{
+    static async getChapterById(id: string): Promise<ChapterDTO | undefined>{
+        const query: string = `
+            SELECT * FROM chapters
+            WHERE(id) = $1
+        `;
+
+        const result = await ConnectionPg.query<ChapterDTO>(query, [id]);
+
+        return result.rows[0];
+    }
+
+    static async getImagesByChapter(id: string): Promise<ImagesDTO[]>{
         const query: string = `
             SELECT * FROM images
             WHERE(chapter_id) = $1
+            ORDER BY img_number
         `;
 
         const result = await ConnectionPg.query<ImagesDTO>(query, [id]);

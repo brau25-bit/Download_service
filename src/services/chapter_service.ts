@@ -158,7 +158,7 @@ export class ChapterService {
 
                     if (!chapterId) throw new Error('chapter insert returned no id');
 
-                    const stored = existing ? await MangaRepository.getChapterById(chapterId) : [];
+                    const stored = existing ? await MangaRepository.getImagesByChapter(chapterId) : [];
                     const storedPages = new Set(stored.map((img) => img.img_number));
 
                     for (const { page_number, image } of msg.chapter_images) {

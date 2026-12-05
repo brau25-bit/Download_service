@@ -1,6 +1,6 @@
 import manga_router from './routes/manga.routes.js';
 import chapter_router from './routes/chapter.routes.js';
-import { errorHandler } from './middleware/globlal-err-handler.js';
+import { errorHandler, notFoundHandler } from './middleware/globlal-err-handler.js';
 import { config } from '../config/config.js';
 
 import 'dotenv/config'
@@ -17,6 +17,8 @@ server.use('/chapter', chapter_router);
 server.use('/health', health_router)
 
 server.use('/images', Express.static(config.series_path))
+
+server.use(notFoundHandler);
 
 server.use(errorHandler);
 

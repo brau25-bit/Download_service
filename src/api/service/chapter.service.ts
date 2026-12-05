@@ -1,23 +1,24 @@
-import { ErrorHandler } from "../errors/globlal-err.js";
 import { NotFoundError } from "../errors/not-found.js";
 import { MangaRepository } from "../../repository/manga_repository.js";
 import ChapterDTO from "../../models/response_models/chapter.res.js";
 import ImagesDTO from "../../models/response_models/images.res.js";
 
 export class ChapterService {
-    static async GetAllChapters(id: string): Promise<ChapterDTO[]> {
-        const result = await MangaRepository.getChapters(id);
+    /** Capitulos de una serie. 404 solo si la serie no existe; sin capitulos devuelve []. */
+    static async GetAllChapters(serieId: string): Promise<ChapterDTO[]> {
+        const serie = await MangaRepository.getSerieById(serieId);
 
-        if(result.length === 0) throw new NotFoundError("Chapters not found", 404);
+        if(!serie) throw new NotFoundError("Serie not found", 404);
 
-        return result
+        return MangaRepository.getChapters(serieId);
     }
 
-    static async GetChapterById(id: string) : Promise<ImagesDTO[]>{
-        const result = await MangaRepository.getChapterById(id);
+    /** Imagenes de un capitulo. 404 solo si el capitulo no existe; sin imagenes devuelve []. */
+    static async GetChapterById(chapterId: string) : Promise<ImagesDTO[]>{
+        const chapter = await MangaRepository.getChapterById(chapterId);
 
-        if(result.length === 0) throw new NotFoundError("Chapter not found", 404);
+        if(!chapter) throw new NotFoundError("Chapter not found", 404);
 
-        return result
+        return MangaRepository.getImagesByChapter(chapterId);
     }
 }
