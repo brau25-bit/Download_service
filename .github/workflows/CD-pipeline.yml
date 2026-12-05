@@ -10,6 +10,9 @@ jobs:
   CD-pipeline:
     runs-on: ubuntu-latest
     steps:
+      - name: GitHub checkout
+        uses: actions/checkout@v4
+
       - name: Login to docker registry
         uses: docker/login-action@v4
         with:
