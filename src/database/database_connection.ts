@@ -1,9 +1,14 @@
 import { Config } from "../config/pg.config.js";
 import 'dotenv/config'
 
-import { QueryResultRow, Pool, PoolClient } from 'pg'
+import { QueryResultRow, Pool, PoolClient, types } from 'pg'
 import { logger } from "../logger/logger.js";
 import { Operation } from "../logger/operations.js";
+
+// pg devuelve NUMERIC como string para no perder precisión; chapter_number
+// (migración 007) cabe sin problema en un number de JS.
+const NUMERIC_OID = 1700
+types.setTypeParser(NUMERIC_OID, (value) => parseFloat(value))
 
 export class ConnectionPg{
     private static config: Config = {

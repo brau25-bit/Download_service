@@ -18,7 +18,8 @@ const chapterImageSchema = z.object({
 
 export const chapterMessageSchema = z.object({
     series_id: z.uuid(),
-    chapter_number: z.number().int().nonnegative(),
+    // Admite capítulos decimales (12.2, 215.5); la columna es numeric (migración 007).
+    chapter_number: z.number().nonnegative(),
     chapter_url: z.string().trim().min(1),
     chapter_images: z
         .array(chapterImageSchema)
